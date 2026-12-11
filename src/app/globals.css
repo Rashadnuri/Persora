@@ -1,0 +1,254 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* =============================================================================
+   PRESORA design tokens
+   L0 primitives  -> @theme (generate utilities: bg-navy-800, text-forest-700 …)
+   L1 semantics   -> :root / [data-surface] (shadcn contract: --background, --primary …)
+   Components consume semantics; surfaces swap semantics, never components.
+   Brand: navy #172C35 · forest #24534D · ivory #F5F5F1 · bronze #B58B56
+   ============================================================================= */
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Navy — primary brand (#172C35 = 800) */
+  --color-navy-50: #eef2f3;
+  --color-navy-100: #dbe3e6;
+  --color-navy-200: #b7c6cc;
+  --color-navy-300: #8ba2aa;
+  --color-navy-400: #5f7c86;
+  --color-navy-500: #415f69;
+  --color-navy-600: #2d4852;
+  --color-navy-700: #213a43;
+  --color-navy-800: #172c35;
+  --color-navy-900: #112129;
+  --color-navy-950: #0b161b;
+
+  /* Forest — secondary brand (#24534D = 700); dark end converges on navy */
+  --color-forest-50: #eef4f2;
+  --color-forest-100: #dae7e3;
+  --color-forest-200: #b6cfc8;
+  --color-forest-300: #8bb0a7;
+  --color-forest-400: #5f8e84;
+  --color-forest-500: #417269;
+  --color-forest-600: #30625b;
+  --color-forest-700: #24534d;
+  --color-forest-800: #1d4140;
+  --color-forest-900: #172c35;
+  --color-forest-950: #0f1e24;
+
+  /* Ivory — grounds (#F5F5F1 = 100, muted #ECEFEA = 200, border #E2E6E2 = 300) */
+  --color-ivory-50: #fafaf7;
+  --color-ivory-100: #f5f5f1;
+  --color-ivory-200: #eceeea;
+  --color-ivory-300: #e2e6e2;
+  --color-ivory-400: #cfd5d0;
+  --color-ivory-500: #b3bbb5;
+
+  /* Sage — quiet grey-green neutral for chips and secondary data */
+  --color-sage-50: #f3f5f3;
+  --color-sage-100: #e7ebe8;
+  --color-sage-200: #d2dad5;
+  --color-sage-300: #b2c0b7;
+  --color-sage-400: #8ea196;
+  --color-sage-500: #6f8479;
+  --color-sage-600: #566a60;
+  --color-sage-700: #44554d;
+
+  /* Bronze (utility name: amber) — restrained highlights only (#B58B56 = 500) */
+  --color-amber-50: #f8f4ee;
+  --color-amber-100: #efe5d7;
+  --color-amber-200: #e0ccb0;
+  --color-amber-300: #cdb088;
+  --color-amber-400: #c09c6d;
+  --color-amber-500: #b58b56;
+  --color-amber-600: #93703f;
+  --color-amber-700: #735731;
+  --color-amber-800: #574225;
+
+  /* Charcoal — ink & neutrals (#202B30 = 900, #68757A = 500) */
+  --color-charcoal-50: #f4f6f6;
+  --color-charcoal-100: #e9eded;
+  --color-charcoal-200: #d6dcdd;
+  --color-charcoal-300: #b5bfc2;
+  --color-charcoal-400: #8b979c;
+  --color-charcoal-500: #646f74;
+  --color-charcoal-600: #525d62;
+  --color-charcoal-700: #3e494e;
+  --color-charcoal-800: #2c373c;
+  --color-charcoal-900: #202b30;
+  --color-charcoal-950: #141c20;
+
+  /* Status (identical on every surface) */
+  --color-success-50: #edf5f1;
+  --color-success-600: #32765b;
+  --color-success-700: #285f49;
+  --color-warning-50: #f9f3e9;
+  --color-warning-600: #b78338;
+  --color-warning-700: #855d22;
+  --color-danger-50: #f9eeee;
+  --color-danger-600: #b94d4d;
+  --color-danger-700: #973c3c;
+  --color-info-50: #eef2f5;
+  --color-info-600: #3e6079;
+  --color-info-700: #304c61;
+  /* Categorical — a quiet slate, used only where a 6th distinct series is needed */
+  --color-plum-50: #f0f2f5;
+  --color-plum-600: #5c6a80;
+
+  /* Radii — disciplined, small:
+     sm: chips/badges · md: controls · lg: cards · xl: media / large panels */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+
+  /* Elevation — navy-tinted, very subtle */
+  --shadow-xs: 0 1px 2px rgb(23 44 53 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(23 44 53 / 0.04), 0 2px 6px rgb(23 44 53 / 0.05);
+  --shadow-md: 0 1px 3px rgb(23 44 53 / 0.05), 0 8px 24px rgb(23 44 53 / 0.08);
+  --shadow-lg: 0 2px 6px rgb(23 44 53 / 0.06), 0 24px 56px rgb(23 44 53 / 0.14);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-subtle: var(--subtle);
+}
+
+:root {
+  --background: var(--color-ivory-100);
+  --foreground: var(--color-charcoal-900);
+  --card: #ffffff;
+  --card-foreground: var(--color-charcoal-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-charcoal-900);
+  --primary: var(--color-navy-800);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-ivory-200);
+  --secondary-foreground: var(--color-navy-800);
+  --muted: var(--color-ivory-200);
+  --muted-foreground: var(--color-charcoal-500);
+  --accent: var(--color-ivory-200);
+  --accent-foreground: var(--color-charcoal-900);
+  --destructive: var(--color-danger-600);
+  --border: var(--color-ivory-300);
+  --input: #d3d9d5;
+  --ring: var(--color-forest-500);
+  --subtle: var(--color-ivory-50);
+}
+
+/* Dashboard: neutral, crisp ground for dense data */
+[data-surface="dashboard"] {
+  --background: #f6f6f3;
+  --muted: #eef0ec;
+  --accent: #eef0ec;
+  --subtle: #fafaf8;
+}
+
+/* Parent portal: same calm ground as the public site */
+[data-surface="portal"] {
+  --background: var(--color-ivory-100);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/40;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight text-balance;
+  }
+  ::selection {
+    background: var(--color-forest-100);
+    color: var(--color-navy-900);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility container-page {
+  width: 100%;
+  margin-inline: auto;
+  max-width: 1240px;
+  padding-inline: 1.25rem;
+  @media (width >= 48rem) {
+    padding-inline: 2rem;
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, var(--muted) 0%, color-mix(in oklab, var(--muted) 55%, white) 50%, var(--muted) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+  border-radius: var(--radius-sm);
+}
+
+/* Touch screens: controls reach the WCAG 2.5.8 minimum target size of 24 x 24 px. */
+@media (pointer: coarse) {
+  input[type="checkbox"], input[type="radio"], button[role="radio"], button[role="checkbox"] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  summary {
+    padding-block: 0.5rem;
+  }
+}

@@ -1,0 +1,136 @@
+-- Shared fixtures for the SQL suites: two tenants (A, B), staff of every role, guardians, a stranger and
+-- a platform admin. Every name is prefixed DEMO. Loaded with \ir inside each suite's transaction.
+\set ON_ERROR_STOP 1
+
+create function pg_temp.act_as(u text, aal text default 'aal1') returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', aal)::text, true),
+         set_config('request.jwt.claim.sub', u, true),
+         set_config('role', 'authenticated', true)
+$$;
+create function pg_temp.act_anon() returns void language sql as $$
+  select set_config('request.jwt.claims', '{"role":"anon"}', true),
+         set_config('request.jwt.claim.sub', '', true),
+         set_config('role', 'anon', true)
+$$;
+create function pg_temp.check(cond boolean, label text) returns void language plpgsql as $$
+begin
+  if cond is distinct from true then raise exception 'FAIL: %', label; end if;
+  raise notice 'PASS: %', label;
+end $$;
+-- Runs p_sql and requires an error whose SQLSTATE equals p_expect or whose message contains it.
+create function pg_temp.throws(p_sql text, p_expect text, p_label text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if sqlstate = p_expect or position(p_expect in sqlerrm) > 0 then
+      raise notice 'PASS: % (%)', p_label, sqlerrm; return;
+    end if;
+    raise exception 'FAIL: % — unexpected error % %', p_label, sqlstate, sqlerrm;
+  end;
+  raise exception 'FAIL: % — statement succeeded', p_label;
+end $$;
+create function pg_temp.affected(p_sql text) returns bigint language plpgsql as $$
+declare n bigint;
+begin execute p_sql; get diagnostics n = row_count; return n; end $$;
+grant execute on all functions in schema pg_temp to public;
+
+insert into auth.users (id, email, phone, email_confirmed_at) values
+ ('00000000-0000-0000-0000-0000000000a1','owner.a@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000a2','teacher1.a@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000a3','teacher2.a@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000a4','accountant.a@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000a5','admin.a@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000a6','admissions.a@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000a7','assistant.a@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000b1','owner.b@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000c1','mother.a@demo.test','+994500000001', now()),
+ ('00000000-0000-0000-0000-0000000000c2','grandma.a@demo.test','+994500000002', now()),
+ ('00000000-0000-0000-0000-0000000000c3','parent.b@demo.test','+994500000003', now()),
+ ('00000000-0000-0000-0000-0000000000e1','stranger@demo.test',null, now()),
+ ('00000000-0000-0000-0000-0000000000e2','unverified@demo.test',null, null),
+ ('00000000-0000-0000-0000-0000000000f1','platform.admin@demo.test',null, now());
+insert into public.platform_admins (user_id, role) values ('00000000-0000-0000-0000-0000000000f1','super_admin');
+
+insert into public.organizations (id, slug, display_name, is_demo, status, verification_status) values
+ ('10000000-0000-0000-0000-00000000000a','demo-a','DEMO — Kindergarten A', true, 'active', 'approved'),
+ ('10000000-0000-0000-0000-00000000000b','demo-b','DEMO — Kindergarten B', true, 'active', 'approved');
+insert into public.branches (id, organization_id, name) values
+ ('20000000-0000-0000-0000-00000000000a','10000000-0000-0000-0000-00000000000a','DEMO — Branch A1'),
+ ('20000000-0000-0000-0000-00000000000c','10000000-0000-0000-0000-00000000000a','DEMO — Branch A2'),
+ ('20000000-0000-0000-0000-00000000000b','10000000-0000-0000-0000-00000000000b','DEMO — Branch B1');
+
+insert into public.organization_members (id, organization_id, user_id) values
+ ('30000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000a1'),
+ ('30000000-0000-0000-0000-0000000000a2','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000a2'),
+ ('30000000-0000-0000-0000-0000000000a3','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000a3'),
+ ('30000000-0000-0000-0000-0000000000a4','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000a4'),
+ ('30000000-0000-0000-0000-0000000000a5','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000a5'),
+ ('30000000-0000-0000-0000-0000000000a6','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000a6'),
+ ('30000000-0000-0000-0000-0000000000a7','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000a7'),
+ ('30000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','00000000-0000-0000-0000-0000000000b1');
+insert into public.member_roles (member_id, organization_id, role, branch_id) values
+ ('30000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','owner',null),
+ ('30000000-0000-0000-0000-0000000000a2','10000000-0000-0000-0000-00000000000a','teacher','20000000-0000-0000-0000-00000000000a'),
+ ('30000000-0000-0000-0000-0000000000a3','10000000-0000-0000-0000-00000000000a','teacher','20000000-0000-0000-0000-00000000000a'),
+ ('30000000-0000-0000-0000-0000000000a4','10000000-0000-0000-0000-00000000000a','accountant',null),
+ ('30000000-0000-0000-0000-0000000000a5','10000000-0000-0000-0000-00000000000a','admin',null),
+ ('30000000-0000-0000-0000-0000000000a6','10000000-0000-0000-0000-00000000000a','admissions','20000000-0000-0000-0000-00000000000a'),
+ ('30000000-0000-0000-0000-0000000000a7','10000000-0000-0000-0000-00000000000a','assistant','20000000-0000-0000-0000-00000000000a'),
+ ('30000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','owner',null);
+
+insert into public.classrooms (id, organization_id, branch_id, name, capacity) values
+ ('40000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','DEMO — Room 1', 12),
+ ('40000000-0000-0000-0000-0000000000a2','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','DEMO — Room 2', 2),
+ ('40000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','20000000-0000-0000-0000-00000000000b','DEMO — Room B', 12);
+insert into public.classroom_staff (classroom_id, member_id, organization_id) values
+ ('40000000-0000-0000-0000-0000000000a1','30000000-0000-0000-0000-0000000000a2','10000000-0000-0000-0000-00000000000a'),
+ ('40000000-0000-0000-0000-0000000000a1','30000000-0000-0000-0000-0000000000a7','10000000-0000-0000-0000-00000000000a'),
+ ('40000000-0000-0000-0000-0000000000a2','30000000-0000-0000-0000-0000000000a3','10000000-0000-0000-0000-00000000000a');
+
+insert into public.fee_plans (id, organization_id, name, amount_minor, frequency, due_day, grace_days, late_fee_policy) values
+ ('90000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','{"az":"DEMO aylıq"}', 40000, 'monthly', 5, 3,
+  '{"type":"fixed","amount_minor":500}'),
+ ('90000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','{"az":"DEMO aylıq B"}', 30000, 'monthly', 5, 0,
+  '{"type":"none"}');
+insert into public.discounts (id, organization_id, name, kind, value, reason_code, auto_apply) values
+ ('95000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','{"az":"DEMO bacı-qardaş"}','percent',1000,'sibling',true);
+
+insert into public.children (id, organization_id, branch_id, first_name, last_name, birth_date, status) values
+ ('50000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','DEMO','Child One','2022-03-01','active'),
+ ('50000000-0000-0000-0000-0000000000a2','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','DEMO','Child Two','2021-05-01','active'),
+ ('50000000-0000-0000-0000-0000000000a3','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','DEMO','Child Three','2023-01-01','active'),
+ ('50000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','20000000-0000-0000-0000-00000000000b','DEMO','Child B','2022-01-01','active');
+insert into public.enrollments (id, organization_id, branch_id, child_id, classroom_id, fee_plan_id, status, starts_on) values
+ ('51000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','50000000-0000-0000-0000-0000000000a1','40000000-0000-0000-0000-0000000000a1','90000000-0000-0000-0000-0000000000a1','active','2026-09-01'),
+ ('51000000-0000-0000-0000-0000000000a2','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','50000000-0000-0000-0000-0000000000a2','40000000-0000-0000-0000-0000000000a2','90000000-0000-0000-0000-0000000000a1','active','2026-09-01'),
+ ('51000000-0000-0000-0000-0000000000a3','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','50000000-0000-0000-0000-0000000000a3','40000000-0000-0000-0000-0000000000a1','90000000-0000-0000-0000-0000000000a1','active','2026-09-01'),
+ ('51000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','20000000-0000-0000-0000-00000000000b','50000000-0000-0000-0000-0000000000b1','40000000-0000-0000-0000-0000000000b1','90000000-0000-0000-0000-0000000000b1','active','2026-09-01');
+
+insert into public.guardians (id, organization_id, user_id, full_name, phone) values
+ ('60000000-0000-0000-0000-0000000000c1','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000c1','DEMO Mother','+994500000001'),
+ ('60000000-0000-0000-0000-0000000000c2','10000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-0000000000c2','DEMO Grandma','+994500000002'),
+ ('60000000-0000-0000-0000-0000000000c4','10000000-0000-0000-0000-00000000000a',null,'DEMO Father (not yet registered)','+994500000004'),
+ ('60000000-0000-0000-0000-0000000000c3','10000000-0000-0000-0000-00000000000b','00000000-0000-0000-0000-0000000000c3','DEMO Parent B','+994500000003');
+insert into public.child_guardians (child_id, guardian_id, organization_id, relationship, is_primary, is_legal_guardian, can_view_finance) values
+ ('50000000-0000-0000-0000-0000000000a1','60000000-0000-0000-0000-0000000000c1','10000000-0000-0000-0000-00000000000a','mother', true, true, true),
+ ('50000000-0000-0000-0000-0000000000a1','60000000-0000-0000-0000-0000000000c2','10000000-0000-0000-0000-00000000000a','grandparent', false, false, false),
+ ('50000000-0000-0000-0000-0000000000a3','60000000-0000-0000-0000-0000000000c1','10000000-0000-0000-0000-00000000000a','mother', true, true, true),
+ ('50000000-0000-0000-0000-0000000000a3','60000000-0000-0000-0000-0000000000c4','10000000-0000-0000-0000-00000000000a','father', false, true, true),
+ ('50000000-0000-0000-0000-0000000000b1','60000000-0000-0000-0000-0000000000c3','10000000-0000-0000-0000-00000000000b','father', true, true, true);
+
+insert into public.payment_methods (id, organization_id, kind, label) values
+ ('70000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','cash','{"az":"Nağd"}'),
+ ('70000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','cash','{"az":"Nağd"}');
+
+insert into public.listings (id, organization_id, branch_id, slug, status, name, headline, is_demo) values
+ ('81000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','demo-a-main','published','DEMO A','{"az":"DEMO"}', true),
+ ('81000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','20000000-0000-0000-0000-00000000000b','demo-b-main','draft','DEMO B','{"az":"DEMO"}', true);
+
+insert into public.teachers (id, organization_id, branch_id, member_id, full_name, public_profile_consent_at) values
+ ('52000000-0000-0000-0000-0000000000a2','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','30000000-0000-0000-0000-0000000000a2','DEMO Teacher One', now()),
+ ('52000000-0000-0000-0000-0000000000a3','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a','30000000-0000-0000-0000-0000000000a3','DEMO Teacher Two', null),
+ ('52000000-0000-0000-0000-0000000000a9','10000000-0000-0000-0000-00000000000a','20000000-0000-0000-0000-00000000000a',null,'DEMO New Teacher', null);
+insert into public.subjects (id, organization_id, code, name) values
+ ('53000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-00000000000a','LANG','{"az":"DEMO Nitq"}'),
+ ('53000000-0000-0000-0000-0000000000b1','10000000-0000-0000-0000-00000000000b','LANG','{"az":"DEMO Nitq B"}');
