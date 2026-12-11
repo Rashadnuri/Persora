@@ -25,8 +25,7 @@ import { Photo } from "@/components/patterns/photo";
 import { HeroSearch } from "@/components/marketplace/hero-search";
 import { ListingCard } from "@/components/marketplace/listing-card";
 import { sitePhoto } from "@/lib/media";
-import { publicDb } from "@/server/auth/viewer";
-import { getReference, searchListings } from "@/server/queries/marketplace";
+import { loadSearch } from "@/server/queries/marketplace-source";
 
 export const dynamic = "force-dynamic";
 const heroPhoto = sitePhoto("hero", "Gün işığı düşən müasir bağça sinif otağı");
@@ -71,11 +70,9 @@ const management = [
 ];
 
 export default async function HomePage() {
-  const { featured, ref, total } = await publicDb(async (tx) => {
-    const reference = await getReference(tx);
-    const top = await searchListings(tx, { q: "", city: "", district: "", ageMonths: null, minPrice: null, maxPrice: null, approach: [], lang: [], service: [], available: false, sort: "rating", page: 1 });
-    return { featured: top.items.slice(0, 3), ref: reference, total: top.total };
-  });
+  const { ref, result: top } = await loadSearch({ q: "", city: "", district: "", ageMonths: null, minPrice: null, maxPrice: null, approach: [], lang: [], service: [], available: false, sort: "rating", page: 1 });
+  const featured = top.items.slice(0, 3);
+  const total = top.total;
   const approaches = ref.approaches;
   return (
     <>

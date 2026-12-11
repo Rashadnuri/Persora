@@ -47,9 +47,11 @@ export function ListingCard({ k }: { k: Card }) {
         </h3>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-charcoal-500">
           {place && <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" aria-hidden /> {place}</span>}
-          <span className="inline-flex items-center gap-1 text-forest-700" title="Təşkilat platforma tərəfindən yoxlanılıb">
-            <BadgeCheck className="size-3.5" aria-hidden /> Yoxlanılıb
-          </span>
+          {!k.isDemo && (
+            <span className="inline-flex items-center gap-1 text-forest-700" title="Təşkilat platforma tərəfindən yoxlanılıb">
+              <BadgeCheck className="size-3.5" aria-hidden /> Yoxlanılıb
+            </span>
+          )}
           {k.ratingCount > 0 && k.ratingAvg !== null && (
             <span className="inline-flex items-center gap-1"><Star className="size-3.5 fill-amber-400 text-amber-500" aria-hidden />{k.ratingAvg.toFixed(1).replace(".", ",")} ({k.ratingCount})</span>
           )}

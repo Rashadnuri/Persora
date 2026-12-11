@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { ListingCard } from "@/components/marketplace/listing-card";
 import { AutoSubmitSelect } from "@/components/marketplace/auto-submit";
-import { publicDb } from "@/server/auth/viewer";
-import { getReference, searchListings, type SearchFilters } from "@/server/queries/marketplace";
+import type { SearchFilters } from "@/server/queries/marketplace";
+import { loadSearch } from "@/server/queries/marketplace-source";
 
 export const metadata: Metadata = { title: "Bağça axtarışı" };
 export const dynamic = "force-dynamic";
@@ -59,7 +59,7 @@ function Check({ name, value, label, checked }: { name: string; value: string; l
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const f = parseSearch(sp);
-  const { ref, result } = await publicDb(async (tx) => ({ ref: await getReference(tx), result: await searchListings(tx, f) }));
+  const { ref, result } = await loadSearch(f);
   const city = ref.cities.find((c) => c.slug === f.city);
   const active = [f.q, f.city, f.district, f.ageMonths, f.minPrice, f.maxPrice, f.available || null, ...f.approach, ...f.lang, ...f.service].filter((x) => x !== null && x !== "").length;
 

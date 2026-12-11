@@ -44,6 +44,14 @@ export function getEnv(): Env {
   return cached;
 }
 
+/**
+ * True when every required server variable is present. Used to switch the public marketplace to its
+ * clearly labelled static demo data while no database is connected; never logs or exposes values.
+ */
+export function isBackendConfigured(): boolean {
+  return schema.safeParse(process.env).success;
+}
+
 /** Test hook: forget the cached configuration. */
 export function resetEnvCache() {
   cached = null;

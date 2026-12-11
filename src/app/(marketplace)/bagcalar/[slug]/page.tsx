@@ -7,14 +7,14 @@ import { AvailabilityPill, LANG_LABEL, priceLabel } from "@/components/marketpla
 import { ListingInquiry, ReviewForm } from "@/components/marketplace/listing-actions";
 import { ageRange, formatMoney, isoDateInBaku } from "@/lib/format";
 import { fmtDate } from "@/components/app/kit";
-import { getViewerContext, publicDb } from "@/server/auth/viewer";
-import { getListing } from "@/server/queries/marketplace";
+import { getViewerContext } from "@/server/auth/viewer";
+import { isMarketplaceDemo, loadListing } from "@/server/queries/marketplace-source";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const l = await publicDb((tx) => getListing(tx, slug));
+  const l = await loadListing(slug);
   return l ? { title: l.name, description: l.headline || undefined } : { title: "Bağça tapılmadı" };
 }
 
@@ -40,7 +40,7 @@ function hours(v: unknown): string | null {
 export default async function ListingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!/^[a-z0-9-]{1,120}$/.test(slug)) notFound();
-  const [l, ctx] = await Promise.all([publicDb((tx) => getListing(tx, slug)), getViewerContext().catch(() => null)]);
+  const [l, ctx] = await Promise.all([loadListing(slug), getViewerContext().catch(() => null)]);
   if (!l) notFound();
   const place = [l.district, l.city].filter(Boolean).join(", ");
   const enrolledHere = !!ctx?.guardianships.some((g) => g.organizationId === l.organizationId);
@@ -55,7 +55,7 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {l.isDemo && <Badge variant="demo">Demo</Badge>}
-            <Badge variant="brand"><BadgeCheck aria-hidden /> Platforma tərəfindən yoxlanılıb</Badge>
+            {!l.isDemo && <Badge variant="brand"><BadgeCheck aria-hidden /> Platforma tərəfindən yoxlanılıb</Badge>}
           </div>
           <h1 className="mt-3 font-display text-[30px] leading-tight font-semibold tracking-[-0.03em] text-navy-800 md:text-[38px]">{l.name}</h1>
           {l.headline && <p className="mt-2 max-w-2xl text-[16px] text-charcoal-600">{l.headline}</p>}
@@ -179,7 +179,14 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
         </div>
         <aside className="lg:pt-8">
           <div className="lg:sticky lg:top-32">
-            <ListingInquiry listingId={l.id} slug={l.slug} signedIn={!!ctx} defaultName={ctx?.user.fullName} defaultEmail={ctx?.user.email} minDate={isoDateInBaku(1)} />
+            {isMarketplaceDemo() ? (
+              <div className="rounded-lg border bg-card p-5">
+                <h2 className="font-display text-[15px] font-semibold text-navy-800">Müraciət</h2>
+                <p className="mt-2 text-sm text-charcoal-600">Bu nümayiş profilidir. Müraciət və baxış sorğusu forması server bazaya qoşulandan sonra işləyəcək.</p>
+              </div>
+            ) : (
+              <ListingInquiry listingId={l.id} slug={l.slug} signedIn={!!ctx} defaultName={ctx?.user.fullName} defaultEmail={ctx?.user.email} minDate={isoDateInBaku(1)} />
+            )}
           </div>
         </aside>
       </div>
